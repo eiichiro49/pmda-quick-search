@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>添付文書クイック検索（PMDA）</title>
+<style>
+  :root {
+    --red: #c0392b; --red-bg: #fdf0ee;
+    --orange: #d35400; --orange-bg: #fdf3ec;
+    --amber: #b7791f; --amber-bg: #fdf8ec;
+    --blue: #2c5f8a; --blue-bg: #eef4f9;
+    --green: #2e7d5b; --green-bg: #eef7f2;
+    --ink: #2b2b2b; --sub: #666; --line: #ddd;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif; margin: 0; background: #f5f6f8; color: var(--ink); line-height: 1.65; }
+  header.app { background: #1a3a5c; color: #fff; padding: 12px 20px 0; }
+  header.app h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  header.app p { margin: 2px 0 10px; font-size: 12px; opacity: .8; }
+  .tabs { display: flex; gap: 4px; }
+  .tab { padding: 8px 22px; font-size: 14px; background: rgba(255,255,255,.15); color: #fff; border: 0; border-radius: 8px 8px 0 0; cursor: pointer; }
+  .tab.active { background: #f5f6f8; color: #1a3a5c; font-weight: 700; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 16px; }
+  .searchbox { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .row1 { display: flex; gap: 8px; }
+  #q { flex: 1; font-size: 17px; padding: 10px 12px; border: 1.5px solid #bbb; border-radius: 8px; }
+  #q:focus { outline: 2px solid #2c5f8a; border-color: transparent; }
+  .btn { font-size: 16px; padding: 10px 22px; border: 0; border-radius: 8px; background: #1a3a5c; color: #fff; cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: #234b73; }
+  .btn:disabled { background: #999; cursor: default; }
+  .opts { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; font-size: 13px; color: var(--sub); }
+  .opts label { cursor: pointer; }
+  .hint { font-size: 12px; color: #999; margin-top: 6px; }
+  #status { margin: 14px 2px; font-size: 14px; color: var(--sub); }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #ccc; border-top-color: #1a3a5c; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .error { color: var(--red); background: var(--red-bg); border: 1px solid #ecc; border-radius: 8px; padding: 10px 14px; }
+  /* result list */
+  .hits { background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-top: 10px; }
+  .hit { padding: 10px 16px; border-bottom: 1px solid #eee; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+  .hit:last-child { border-bottom: 0; }
+  .hit:hover { background: var(--blue-bg); }
+  .hit .brand { font-weight: 600; font-size: 15px; }
+  .hit .meta { font-size: 12px; color: var(--sub); }
+  .hit .date { font-size: 11px; color: #999; white-space: nowrap; }
+  /* detail */
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px 10px; margin-top: 14px; }
+  .card h2 { font-size: 19px; margin: 0 0 2px; }
+  .card .generic { font-size: 13px; color: var(--sub); margin-bottom: 2px; }
+  .card .rev { font-size: 12px; color: #999; margin-bottom: 10px; }
+  .links { font-size: 13px; margin: 4px 0 14px; }
+  .links a { color: var(--blue); margin-right: 14px; }
+  .sec { border-radius: 8px; margin-bottom: 12px; overflow: hidden; border: 1px solid var(--line); }
+  .sec .sec-h { padding: 7px 14px; font-weight: 700; font-size: 14.5px; }
+  .sec .sec-b { padding: 10px 14px; font-size: 14px; background: #fff; overflow-x: auto; }
+  .sec.class .sec-h { background: var(--green-bg); color: var(--green); }
+  .sec.effi .sec-h { background: var(--blue-bg); color: var(--blue); }
+  .sec.warn .sec-h { background: #c0392b; color: #fff; }
+  .sec.warn { border-color: #c0392b; }
+  .sec.warn .sec-b { background: var(--red-bg); }
+  .sec.contra .sec-h { background: var(--red-bg); color: var(--red); }
+  .sec.contra { border-color: #e2b4ae; }
+  .sec.combi-ng .sec-h { background: var(--orange-bg); color: var(--orange); }
+  .sec.combi-ng { border-color: #ecc9ae; }
+  .sec.combi-care .sec-h { background: var(--amber-bg); color: var(--amber); }
+  .none { color: #888; }
+  .sec-b ul, .sec-b ol, .msg ul, .msg ol { margin: 4px 0; padding-left: 22px; }
+  .sec-b table, .msg table { border-collapse: collapse; font-size: 13px; margin: 6px 0; }
+  .sec-b table td, .sec-b table th, .msg table td, .msg table th { border: 1px solid #ccc; padding: 5px 8px; vertical-align: top; }
+  .sec-b table th, .msg table th { background: #f2f2f2; }
+  .back { display: inline-block; margin-top: 12px; font-size: 14px; color: var(--blue); cursor: pointer; text-decoration: underline; }
+  footer.app { max-width: 900px; margin: 10px auto 30px; padding: 0 16px; font-size: 11.5px; color: #999; }
+  footer.app a { color: #7a93ab; }
+  /* chat */
+  .ctxbar { background: var(--blue-bg); border: 1px solid #cdddeb; border-radius: 8px; padding: 8px 14px; font-size: 13px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ctxbar .clear { color: var(--blue); cursor: pointer; text-decoration: underline; font-size: 12px; }
+  #chatlog { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; min-height: 100px; }
+  .msg { max-width: 92%; padding: 10px 14px; border-radius: 12px; font-size: 14px; overflow-x: auto; }
+  .msg.user { align-self: flex-end; background: #1a3a5c; color: #fff; border-bottom-right-radius: 3px; white-space: pre-wrap; }
+  .msg.bot { align-self: flex-start; background: #fff; border: 1px solid var(--line); border-bottom-left-radius: 3px; }
+  .msg.bot .src { font-size: 11.5px; color: #999; margin-top: 8px; border-top: 1px dashed #ddd; padding-top: 6px; }
+  .msg.bot .src a { color: #7a93ab; }
+  .msg.bot details { margin: 6px 0; border: 1px solid #e5e5e5; border-radius: 6px; padding: 6px 10px; background: #fafafa; }
+  .msg.bot details summary { cursor: pointer; font-weight: 600; font-size: 13px; color: var(--blue); }
+  .msg.bot .excerpt { font-size: 13px; margin-top: 6px; }
+  .msg.bot .aians { white-space: pre-wrap; }
+  .chatrow { display: flex; gap: 8px; }
+  #cq { flex: 1; font-size: 16px; padding: 10px 12px; border: 1.5px solid #bbb; border-radius: 8px; font-family: inherit; resize: vertical; line-height: 1.5; }
+  #cq:focus { outline: 2px solid #2c5f8a; border-color: transparent; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip { font-size: 12px; padding: 4px 12px; background: var(--blue-bg); border: 1px solid #cdddeb; border-radius: 999px; cursor: pointer; color: var(--blue); }
+  .chip:hover { background: #ddeaf5; }
+  /* settings */
+  .settings { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; margin-bottom: 12px; font-size: 13px; }
+  .settings summary { cursor: pointer; font-weight: 600; color: var(--sub); }
+  .settings .srow { display: flex; gap: 8px; align-items: center; margin: 8px 0; flex-wrap: wrap; }
+  .settings input[type=password], .settings input[type=text] { flex: 1; min-width: 240px; padding: 6px 10px; border: 1px solid #bbb; border-radius: 6px; font-size: 13px; }
+  .settings select { padding: 6px; border-radius: 6px; border: 1px solid #bbb; }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 10px; border-radius: 999px; margin-left: 8px; }
+  .badge.on { background: var(--green-bg); color: var(--green); border: 1px solid #bcdccb; }
+  .badge.off { background: #eee; color: #777; border: 1px solid #ddd; }
+  @media (max-width: 600px) { .row1 { flex-direction: column; } .btn { width: 100%; } }
+</style>
+</head>
+<body>
+<header class="app">
+  <h1>添付文書クイック検索</h1>
+  <p>PMDA「医療用医薬品 添付文書等情報検索」のデータをコンパクト表示・Q&amp;A</p>
+  <div class="tabs">
+    <button class="tab active" id="tabS" onclick="switchTab('search')">🔍 検索</button>
+    <button class="tab" id="tabC" onclick="switchTab('chat')">💬 質問する</button>
+  </div>
+</header>
+
+<div class="wrap" id="searchPane">
+  <div class="searchbox">
+    <div class="row1">
+      <input id="q" type="text" placeholder="一般名・販売名を入力（例：ロキソニン、アムロジピン）" autofocus>
+      <button class="btn" id="btn" onclick="doSearch()">検索</button>
+    </div>
+    <div class="opts">
+      <span>
+        対象：
+        <label><input type="radio" name="kind" value="1" checked>一般名＋販売名</label>
+        <label><input type="radio" name="kind" value="2">一般名のみ</label>
+        <label><input type="radio" name="kind" value="3">販売名のみ</label>
+      </span>
+      <span>
+        一致：
+        <label><input type="radio" name="match" value="1" checked>部分一致</label>
+        <label><input type="radio" name="match" value="2">前方一致</label>
+      </span>
+    </div>
+    <div class="hint" id="history"></div>
+  </div>
+  <div id="status"></div>
+  <div id="out"></div>
+</div>
+
+<div class="wrap" id="chatPane" style="display:none">
+  <details class="settings" id="aiSettings">
+    <summary>⚙️ AI回答設定 <span class="badge off" id="aiBadge">AI回答：オフ（抜粋モード）</span></summary>
+    <div class="srow">
+      <label style="cursor:pointer"><input type="checkbox" id="aiToggle" onchange="toggleAi()"> <b>AI回答を使う</b>（オフの間は無料の抜粋モードで回答します）</label>
+    </div>
+    <div class="srow">
+      <label>Anthropic APIキー：</label>
+      <input type="password" id="apikey" placeholder="sk-ant-...（未設定なら抜粋モードで動作）">
+    </div>
+    <div class="srow">
+      <label>モデル：</label>
+      <select id="model">
+        <option value="claude-haiku-4-5-20251001">Claude Haiku 4.5（高速・低コスト）</option>
+        <option value="claude-sonnet-5">Claude Sonnet 5（高精度）</option>
+      </select>
+      <button class="btn" style="font-size:13px;padding:6px 16px" onclick="saveAiSettings()">保存</button>
+    </div>
+    <div class="hint">キーはこの端末のブラウザ内（localStorage）にのみ保存され、Anthropic社のAPI以外には送信されません。APIキー無しでも、添付文書の該当箇所を抜粋するモードで回答します。</div>
+  </details>
+
+  <div class="ctxbar" id="ctxbar">
+    <span id="ctxlabel">対象の薬：未選択（質問文に薬名を入れるか、検索タブで薬を表示してください）</span>
+    <span class="clear" id="ctxclear" style="display:none" onclick="clearCtx()">対象をクリア</span>
+  </div>
+
+  <div id="chatlog"></div>
+
+  <div class="chatrow">
+    <textarea id="cq" rows="2" placeholder="例：ロキソニンの重大な副作用は？／ワーファリンと併用できない薬は？（改行OK。送信ボタンで実行）"></textarea>
+    <button class="btn" id="cbtn" onclick="onAsk()">送信</button>
+  </div>
+  <div class="hint">改行キーでは送信されません。「送信」ボタン（または ⌘+Enter）で実行します。回答はPMDA掲載の添付文書の記載を根拠にします。医療上の判断は必ず医師・薬剤師にご相談ください。</div>
+</div>
+
+<footer class="app">
+  出典：<a href="https://www.pmda.go.jp/PmdaSearch/iyakuSearch/" target="_blank">PMDA 医療用医薬品 添付文書等情報検索</a>。
+  本ツールは添付文書の一部項目を抜粋表示する参考用ツールです。実際の使用判断は必ず原本の添付文書・最新情報をご確認ください。
+  データ取得には中継サービス（allorigins.win 等）を経由します。
+</footer>
+
+<script>
+'use strict';
+const PMDA = 'https://www.pmda.go.jp';
+// ★自分専用の中継（Cloudflare Workers）を使う場合は、デプロイ後のURLをここに貼る
+//   例：const RELAY_URL = 'https://pmda-relay.あなたのサブドメイン.workers.dev';
+//   空のままなら、無料の共用中継サービスを使用します。
+const RELAY_URL = 'https://pmda-relay.eiichiro49.workers.dev';
+
+// Python版ローカルサーバ（http://127.0.0.1:xxxx）から開かれた場合はPMDA直接接続を使う
+const LOCAL_MODE = location.protocol === 'http:' && /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+const PROXIES = LOCAL_MODE ? [
+  u => '/pmda?url=' + encodeURIComponent(u),  // ローカルサーバ経由（PMDA直接接続・中継サービス不使用）
+] : [
+  ...(RELAY_URL ? [u => RELAY_URL.replace(/\/+$/, '') + '/?url=' + encodeURIComponent(u)] : []),  // 専用中継（最優先）
+  u => u,  // 直接接続（CORS許可環境なら最速。通常は失敗して次へ）
+  u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+  u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u),
+  u => 'https://corsproxy.io/?url=' + encodeURIComponent(u),
+  u => 'https://api.allorigins.win/get?url=' + encodeURIComponent(u),  // JSON形式（必ず末尾に置く）
+];
+const PROXY_JSON = LOCAL_MODE ? -1 : PROXIES.length - 1; // allorigins JSON形式のインデックス
+let proxyIdx = 0;
+const cache = new Map();      // docId -> html
+const secCache = new Map();   // docId -> sections
+let lastResults = null;
+let currentDrug = null;       // {brand, generic, docId}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function fetchOnce(p, url) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 25000);
+  try {
+    const r = await fetch(PROXIES[p](url), { signal: ctrl.signal });
+    clearTimeout(timer);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    let t = await r.text();
+    if (p === PROXY_JSON) { try { t = JSON.parse(t).contents || ''; } catch (e) { throw new Error('応答が不正です'); } }
+    if (!t || t.length < 500) throw new Error('応答が不正です');
+    return t;
+  } catch (e) { clearTimeout(timer); throw e; }
+}
+
+async function fetchText(url) {
+  let lastErr = null;
+  for (let round = 0; round < 2; round++) {
+    if (round === 1) await sleep(2500);
+    for (let i = 0; i < PROXIES.length; i++) {
+      const p = (proxyIdx + i) % PROXIES.length;
+      try { const t = await fetchOnce(p, url); proxyIdx = p; return t; }
+      catch (e) { lastErr = e; }
+    }
+  }
+  throw lastErr || new Error('取得に失敗しました');
+}
+
+function searchUrl(name, kind, match) {
+  return PMDA + '/PmdaSearch/iyakuSearch?ListRows=100&nameWord=' + encodeURIComponent(name) +
+    '&iyakuHowtoNameSearchRadioValue=' + kind + '&howtoMatchRadioValue=' + match +
+    '&dispColumnsList%5B0%5D=1&_dispColumnsList%5B0%5D=on' +
+    '&updateDocFrDt=&updateDocToDt=&howtoRdSearchSel=or' +
+    '&relationDoc1Word=&relationDoc1FrDt=&relationDoc1ToDt=' +
+    '&relationDoc2Word=&relationDoc2FrDt=&relationDoc2ToDt=' +
+    '&relationDoc3Word=&relationDoc3FrDt=&relationDoc3ToDt=&btnA.x=1&btnA.y=1';
+}
+
+const $ = id => document.getElementById(id);
+const esc = s => (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function radio(name) { return document.querySelector('input[name=' + name + ']:checked').value; }
+function setStatus(html) { $('status').innerHTML = html; }
+
+function switchTab(t) {
+  $('searchPane').style.display = t === 'search' ? '' : 'none';
+  $('chatPane').style.display = t === 'chat' ? '' : 'none';
+  $('tabS').classList.toggle('active', t === 'search');
+  $('tabC').classList.toggle('active', t === 'chat');
+  if (t === 'chat') { renderCtx(); $('cq').focus(); }
+}
+
+/* ================= 検索（共通利用） ================= */
+async function pmdaSearch(name, kind, match) {
+  const html = await fetchText(searchUrl(name, kind || '1', match || '1'));
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const table = doc.querySelector('#ResultList');
+  if (!table) return [];
+  const items = [];
+  for (const row of [...table.rows].slice(1)) {
+    const c = row.cells;
+    if (!c || c.length < 4) continue;
+    const m = (c[3].innerHTML || '').match(/ResultDataSetPDF\/([0-9A-Za-z_]+)/);
+    const dateM = (c[3].textContent || '').match(/(\d{4}年\d{2}月\d{2}日)/);
+    if (!m) continue;
+    items.push({
+      generic: c[0].textContent.replace(/\s+/g, ' ').replace(/▶.*$/, '').trim(),
+      brand: c[1].textContent.replace(/\s+/g, ' ').replace(/▶.*全て表示/, ' ほか').trim(),
+      company: c[2].textContent.replace(/\s+/g, ' ').trim(),
+      docId: m[1],
+      date: dateM ? dateM[1] : ''
+    });
+  }
+  return items;
+}
+
+async function doSearch() {
+  const q = $('q').value.trim();
+  if (!q) { $('q').focus(); return; }
+  saveHistory(q);
+  $('btn').disabled = true;
+  $('out').innerHTML = '';
+  setStatus('<span class="spinner"></span>PMDAで「' + esc(q) + '」を検索中…');
+  try {
+    const valid = await pmdaSearch(q, radio('kind'), radio('match'));
+    lastResults = valid;
+    if (!valid.length) {
+      setStatus('該当する医薬品が見つかりませんでした。表記（カタカナ・英数）を変えてお試しください。');
+      return;
+    }
+    renderList(valid);
+    if (valid.length === 1) showDetail(0);
+  } catch (e) {
+    setStatus('<div class="error">データを取得できませんでした（' + esc(e.message) + '）。ネットワーク接続をご確認のうえ、しばらくしてから再度お試しください。</div>');
+  } finally {
+    $('btn').disabled = false;
+  }
+}
+
+function renderList(items) {
+  setStatus(items.length + '件ヒット（100件を超える場合は先頭100件のみ）。品目をクリックすると詳細を表示します。');
+  $('out').innerHTML = '<div class="hits">' + items.map((x, i) =>
+    '<div class="hit" onclick="showDetail(' + i + ')">' +
+      '<div><div class="brand">' + esc(x.brand) + '</div>' +
+      '<div class="meta">' + esc(x.generic) + '　' + esc(x.company) + '</div></div>' +
+      '<div class="date">添付文書<br>' + esc(x.date) + '</div>' +
+    '</div>').join('') + '</div>';
+}
+
+/* ================= 詳細 ================= */
+function pickSection(doc, ids, titleRe) {
+  for (const id of ids) {
+    const el = doc.getElementById(id);
+    if (el && el.classList && el.classList.contains('section')) return el;
+    if (el) { const d = el.closest ? el.closest('div.section') : null; if (d) return d; }
+  }
+  if (titleRe) {
+    for (const d of doc.querySelectorAll('div.section')) {
+      const h = d.querySelector('h1,h2,h3,h4,h5,h6');
+      if (h && titleRe.test(h.textContent)) return d;
+      const head = (d.textContent || '').replace(/\s+/g, '').slice(0, 40);
+      if (titleRe.test(head)) return d;
+    }
+  }
+  return null;
+}
+
+function cleanSection(el) {
+  const node = el.cloneNode(true);
+  const firstH = node.querySelector('h1,h2,h3,h4,h5,h6');
+  if (firstH) firstH.remove();
+  node.querySelectorAll('script,style,img,iframe,form,input,button,object,embed,link,meta').forEach(n => n.remove());
+  node.querySelectorAll('*').forEach(n => {
+    for (const a of [...n.attributes]) {
+      const an = a.name.toLowerCase();
+      if (an.startsWith('on') || an === 'style' || an === 'class' || an === 'id' || an === 'width' || an === 'height') n.removeAttribute(a.name);
+    }
+    if (n.tagName === 'A') {
+      const href = n.getAttribute('href') || '';
+      if (href.startsWith('#') || href.startsWith('javascript')) n.removeAttribute('href');
+      else if (href.startsWith('/')) { n.setAttribute('href', PMDA + href); n.setAttribute('target', '_blank'); }
+      else n.setAttribute('target', '_blank');
+    }
+  });
+  return node.innerHTML.trim().replace(/^(\s*<br\s*\/?>)+/, '');
+}
+
+function secHtml(cls, title, bodyHtml, noneMsg) {
+  return '<div class="sec ' + cls + '"><div class="sec-h">' + title + '</div>' +
+    '<div class="sec-b">' + (bodyHtml || '<span class="none">' + noneMsg + '</span>') + '</div></div>';
+}
+
+async function showDetail(i) {
+  const item = lastResults[i];
+  if (!item) return;
+  setStatus('<span class="spinner"></span>「' + esc(item.brand) + '」の添付文書を取得中…');
+  try {
+    let html = cache.get(item.docId);
+    if (!html) { html = await fetchText(PMDA + '/PmdaSearch/iyakuDetail/' + item.docId); cache.set(item.docId, html); }
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+
+    const get = (ids, re) => { const el = pickSection(doc, ids, re); return el ? cleanSection(el) : null; };
+    const klass   = get(['HDR_TherapeuticClassification'], /薬効分類名/);
+    const effi    = get(['HDR_IndicationsOrEfficacy'], /効能又は効果|効能・効果/);
+    const warn    = get(['HDR_Warnings'], /^\s*1\.?\s*警告/);
+    const contra  = get(['HDR_ContraIndications'], /禁忌（次の患者/);
+    const combiNg = get(['HDR_ContraIndicatedCombinations', 'HDR_ContraindicatedCombinations'], /併用禁忌/);
+    const combiCr = get(['HDR_PrecautionsForCombinations'], /併用注意/);
+    const generic = get(['HDR_GenericName'], /一般的名称/);
+    const rev     = get(['HDR_DateOfPreparationOrRevision'], /作成又は改訂年月/);
+
+    currentDrug = item;
+    const title = (doc.querySelector('title') || {}).textContent || item.brand;
+    setStatus('');
+    $('out').innerHTML =
+      '<div class="card">' +
+        '<h2>' + esc(title.trim()) + '</h2>' +
+        (generic ? '<div class="generic">一般名：' + generic + '</div>' : '') +
+        (rev ? '<div class="rev">改訂情報：' + rev + '</div>' : '') +
+        '<div class="links">' +
+          '<a href="' + PMDA + '/PmdaSearch/iyakuDetail/' + item.docId + '" target="_blank">添付文書全文（HTML）</a>' +
+          '<a href="' + PMDA + '/PmdaSearch/iyakuDetail/ResultDataSetPDF/' + item.docId + '" target="_blank">添付文書PDF</a>' +
+          '<a href="javascript:void(0)" onclick="askAboutCurrent()">💬 この薬について質問する</a>' +
+        '</div>' +
+        secHtml('class',      '薬効分類',        klass,   '記載が見つかりませんでした') +
+        secHtml('effi',       '効能・効果',      effi,    '記載が見つかりませんでした') +
+        secHtml('warn',       '警告',            warn,    '警告の記載はありません') +
+        secHtml('contra',     '禁忌',            contra,  '禁忌の記載はありません') +
+        secHtml('combi-ng',   '併用禁忌（併用しないこと）', combiNg, '併用禁忌の記載はありません') +
+        secHtml('combi-care', '併用注意（併用に注意すること）', combiCr, '併用注意の記載はありません') +
+        '<span class="back" onclick="backToList()">← 検索結果一覧に戻る</span>' +
+      '</div>';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } catch (e) {
+    setStatus('<div class="error">添付文書を取得できませんでした（' + esc(e.message) + '）。再度お試しください。</div>');
+  }
+}
+
+function backToList() {
+  if (lastResults) renderList(lastResults);
+  window.scrollTo({ top: 0 });
+}
+
+function askAboutCurrent() { switchTab('chat'); }
+
+/* ================= チャット ================= */
+const TOPIC_MAP = [
+  { re: /重大な副作用/, ids: ['SeriousAdverseEvents'] },
+  { re: /副作用|有害/, ids: ['AdverseEvents', 'SeriousAdverseEvents', 'OtherAdverseEvents'] },
+  { re: /併用禁忌|飲み合わせ|のみあわせ|併用|一緒に(飲|服用|使)|相互作用/, ids: ['Interactions', 'ContraIndicatedCombinations', 'PrecautionsForCombinations'] },
+  { re: /禁忌|使ってはいけない|投与しない/, ids: ['ContraIndications'] },
+  { re: /警告/, ids: ['Warnings'] },
+  { re: /用法|用量|飲み方|服用方法|何錠|何回|何mg|投与量|上限/, ids: ['InfoDoseAdmin', 'InfoPrecautionsDosage'] },
+  { re: /効能|効果|適応|何の薬|どんな薬|何に効く/, ids: ['IndicationsOrEfficacy', 'TherapeuticClassification', 'InfoPrecautionsIndications'] },
+  { re: /妊娠|妊婦/, ids: ['UseInPregnant'] },
+  { re: /授乳/, ids: ['UseInNursing'] },
+  { re: /小児|子供|こども|子ども/, ids: ['PediatricUse'] },
+  { re: /高齢/, ids: ['UseInTheElderly'] },
+  { re: /腎/, ids: ['PatientsWithRenalImpairment'] },
+  { re: /肝/, ids: ['PatientsWithHepaticImpairment'] },
+  { re: /過量|飲み過ぎ|飲みすぎ|オーバードーズ/, ids: ['OverDosage', 'Overdosage'] },
+  { re: /保存|保管|貯法|有効期間|期限/, ids: ['Storage', 'ShelfLife', 'PrecautionsForHandling'] },
+  { re: /成分|組成|添加/, ids: ['Composition', 'CompositionAndProperty'] },
+  { re: /作用機序|メカニズム|薬理/, ids: ['MechanismOfAction', 'EfficacyPharmacology'] },
+  { re: /薬効分類|分類/, ids: ['TherapeuticClassification'] },
+  { re: /包装/, ids: ['Package'] },
+  { re: /メーカー|製造|販売元|会社|問い?合わせ/, ids: ['NameAddressManufact', 'AddresseeOfLiteratureRequest'] },
+  { re: /注意/, ids: ['ImportantPrecautions'] },
+];
+const DRUG_STOPWORDS = ['ジェネリック','アルコール','グレープフルーツ','カフェイン','サプリ','サプリメント','タイミング','リスク','メーカー','データ','ページ','サイト','カプセル','シート','コーヒー'];
+
+function aiKey() { return (localStorage.getItem('pmdaqs_apikey') || '').trim(); }
+function aiModel() { return localStorage.getItem('pmdaqs_model') || 'claude-haiku-4-5-20251001'; }
+function aiOn() { return localStorage.getItem('pmdaqs_aion') !== '0'; }  // 既定はオン（キーがあれば有効）
+function aiEnabled() { return aiOn() && !!aiKey(); }
+function toggleAi() {
+  localStorage.setItem('pmdaqs_aion', $('aiToggle').checked ? '1' : '0');
+  renderAiBadge();
+  if ($('aiToggle').checked && !aiKey()) {
+    addMsg('bot', 'AI回答をオンにしました。利用にはAPIキーの設定が必要です（未設定の間は抜粋モードで回答します）。');
+  } else {
+    addMsg('bot', $('aiToggle').checked ? 'AI回答をオンにしました。Claudeが自然な文章で回答します。' : 'AI回答をオフにしました。無料の抜粋モードで回答します。');
+  }
+}
+function saveAiSettings() {
+  localStorage.setItem('pmdaqs_apikey', $('apikey').value.trim());
+  localStorage.setItem('pmdaqs_model', $('model').value);
+  renderAiBadge();
+  addMsg('bot', aiKey() ? 'APIキーを保存しました。' + (aiOn() ? '以後、Claudeによる自然文の回答モードで動作します。' : '（AI回答は現在オフです。チェックを入れるとAI回答になります）') : 'APIキーを削除しました。以後、抜粋モードで動作します。');
+}
+function renderAiBadge() {
+  const b = $('aiBadge');
+  if (aiEnabled()) { b.className = 'badge on'; b.textContent = 'AI回答：オン（' + ($('model').selectedOptions[0] ? $('model').selectedOptions[0].textContent.split('（')[0] : aiModel()) + '）'; }
+  else if (aiOn() && !aiKey()) { b.className = 'badge off'; b.textContent = 'AI回答：オフ（APIキー未設定）'; }
+  else { b.className = 'badge off'; b.textContent = 'AI回答：オフ（抜粋モード）'; }
+}
+
+function renderCtx() {
+  if (currentDrug) {
+    $('ctxlabel').innerHTML = '対象の薬：<b>' + esc(currentDrug.brand) + '</b>（' + esc(currentDrug.generic) + '）';
+    $('ctxclear').style.display = '';
+  } else {
+    $('ctxlabel').textContent = '対象の薬：未選択（質問文に薬名を入れるか、検索タブで薬を表示してください）';
+    $('ctxclear').style.display = 'none';
+  }
+}
+function clearCtx() { currentDrug = null; renderCtx(); }
+
+function addMsg(role, html) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + role;
+  if (role === 'user') d.textContent = html; else d.innerHTML = html;
+  $('chatlog').appendChild(d);
+  d.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  return d;
+}
+
+/* --- 添付文書をセクション配列に --- */
+async function getDocSections(docId) {
+  if (secCache.has(docId)) return secCache.get(docId);
+  let html = cache.get(docId);
+  if (!html) { html = await fetchText(PMDA + '/PmdaSearch/iyakuDetail/' + docId); cache.set(docId, html); }
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const sections = [];
+  for (const d of doc.querySelectorAll('div.section[id^=HDR_]')) {
+    if (d.querySelector('div.section')) continue; // 葉セクションのみ
+    const id = d.id.replace(/^HDR_/, '');
+    const text = d.textContent.replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    const tm = text.match(/^((?:[0-9]+(?:\.[0-9]+)*\.?\s*)?[^。 ]{1,30})/);
+    sections.push({ id, title: tm ? tm[1].trim() : id, text, html: cleanSection(d) });
+  }
+  const title = ((doc.querySelector('title') || {}).textContent || '').trim();
+  const res = { sections, title };
+  secCache.set(docId, res);
+  return res;
+}
+
+/* --- 質問から薬名候補を抽出 --- */
+function extractDrugNames(q) {
+  const names = [];
+  for (const m of q.matchAll(/「([^」]{2,30})」/g)) names.push(m[1]);
+  for (const m of q.matchAll(/[ァ-ヶー]{3,}/g)) {
+    const w = m[0];
+    if (!DRUG_STOPWORDS.includes(w) && !names.includes(w)) names.push(w);
+  }
+  return names.slice(0, 3);
+}
+
+function topicIdsFor(q) {
+  let ids = [];
+  for (const t of TOPIC_MAP) if (t.re.test(q)) ids = ids.concat(t.ids);
+  return [...new Set(ids)];
+}
+
+function scoreSections(q, sections, topicIds) {
+  const terms = [...new Set([
+    ...(q.match(/[ァ-ヶー]{2,}/g) || []),
+    ...(q.match(/[一-龠]{2,}/g) || []),
+    ...(q.match(/[A-Za-z0-9]{2,}/g) || [])
+  ])].filter(w => !['について','ですか','ください','どんな','どう','こと'].includes(w));
+  return sections.map(s => {
+    let score = 0;
+    for (const tid of topicIds) if (s.id.includes(tid)) score += 50;
+    for (const w of terms) if (s.text.includes(w)) score += 3;
+    return { s, score };
+  }).sort((a, b) => b.score - a.score);
+}
+
+/* --- 質問の実行 --- */
+let lastQuestion = '';
+async function onAsk(resendQ) {
+  const q = (resendQ || $('cq').value).trim();
+  if (!q) return;
+  lastQuestion = q;
+  $('cq').value = '';
+  $('cbtn').disabled = true;
+  addMsg('user', q);
+  const thinking = addMsg('bot', '<span class="spinner"></span>添付文書を確認しています…');
+  try {
+    // 1) 対象の薬を決める
+    const names = extractDrugNames(q);
+    const drugs = [];
+    let netErr = null;
+    const notFound = [];
+    for (const n of names) {
+      if (currentDrug && (currentDrug.brand.includes(n) || currentDrug.generic.includes(n))) {
+        if (!drugs.find(d => d.docId === currentDrug.docId)) drugs.push(currentDrug);
+        continue;
+      }
+      thinking.innerHTML = '<span class="spinner"></span>PMDAで「' + esc(n) + '」を検索中…';
+      try {
+        const hits = await pmdaSearch(n, '1', '1');
+        if (hits.length) {
+          const exact = hits.find(h => h.brand.startsWith(n)) || hits[0];
+          if (!drugs.find(d => d.docId === exact.docId)) drugs.push({ ...exact, matchedName: n, altHits: hits.slice(0, 5) });
+        } else {
+          notFound.push(n);
+        }
+      } catch (e) { netErr = e; }
+      if (drugs.length >= 2) break;
+    }
+    if (!drugs.length && currentDrug) drugs.push(currentDrug);
+    if (!drugs.length) {
+      if (netErr) {
+        thinking.innerHTML = '<div class="error">PMDAへの接続に失敗しました（' + esc(String(netErr.message).slice(0, 80)) + '）。<br>' +
+          '無料の中継サービスが混み合っている可能性があります。少し待ってから再試行してください。</div>' +
+          '<div class="chips"><span class="chip" onclick="retryAsk()">🔄 同じ質問を再試行</span></div>';
+      } else if (names.length) {
+        thinking.innerHTML = '「' + names.map(esc).join('」「') + '」に該当する医薬品がPMDAで見つかりませんでした。<br>' +
+          '表記（カタカナ・正式名称）を変えるか、検索タブで薬を探してから質問してください。';
+      } else {
+        thinking.innerHTML = 'どのお薬についての質問か特定できませんでした。<br>質問文に薬の名前（例：「ロキソニンの副作用は？」）を含めるか、検索タブで薬を表示してから質問してください。';
+      }
+      return;
+    }
+    // 対象を更新（単剤なら）
+    if (drugs.length === 1) { currentDrug = drugs[0]; renderCtx(); }
+
+    // 2) 添付文書の取得
+    const docs = [];
+    for (const d of drugs) {
+      thinking.innerHTML = '<span class="spinner"></span>「' + esc(d.brand) + '」の添付文書を取得中…';
+      docs.push({ drug: d, ...(await getDocSections(d.docId)) });
+    }
+
+    // 3) 回答生成
+    const topicIds = topicIdsFor(q);
+    if (aiEnabled()) {
+      thinking.innerHTML = '<span class="spinner"></span>Claudeが添付文書を読んで回答を作成中…';
+      try {
+        const ans = await llmAnswer(q, docs, topicIds);
+        thinking.innerHTML = ans;
+      } catch (e) {
+        thinking.innerHTML = '<div class="error">AI回答でエラー（' + esc(String(e.message).slice(0, 120)) + '）。抜粋モードで回答します。</div>' + ruleAnswer(q, docs, topicIds);
+      }
+    } else {
+      thinking.innerHTML = ruleAnswer(q, docs, topicIds);
+    }
+    // 別候補チップ
+    const alt = drugs.find(d => d.altHits && d.altHits.length > 1);
+    if (alt) {
+      const chips = alt.altHits.filter(h => h.docId !== alt.docId).slice(0, 4).map(h =>
+        '<span class="chip" onclick="switchDrug(\'' + h.docId + '\',\'' + esc(h.brand).replace(/'/g, '') + '\',\'' + esc(h.generic).replace(/'/g, '') + '\')">' + esc(h.brand.slice(0, 24)) + '</span>').join('');
+      if (chips) addMsg('bot', '<span style="font-size:12px;color:#888">同名で複数の製品があります。別の製品に切り替えて再質問できます：</span><div class="chips">' + chips + '</div>');
+    }
+  } catch (e) {
+    thinking.innerHTML = '<div class="error">回答を作成できませんでした（' + esc(String(e.message).slice(0, 100)) + '）。</div>' +
+      '<div class="chips"><span class="chip" onclick="retryAsk()">🔄 同じ質問を再試行</span></div>';
+  } finally {
+    $('cbtn').disabled = false;
+    $('cq').focus();
+  }
+}
+
+function retryAsk() { if (lastQuestion) onAsk(lastQuestion); }
+
+function switchDrug(docId, brand, generic) {
+  currentDrug = { docId, brand, generic };
+  renderCtx();
+  addMsg('bot', '対象を「' + esc(brand) + '」に切り替えました。もう一度質問を送信してください。');
+}
+
+/* --- 抜粋モードの回答 --- */
+function ruleAnswer(q, docs, topicIds) {
+  let out = '';
+  const isInteractionQ = /併用|飲み合わせ|のみあわせ|一緒に|相互作用/.test(q);
+  for (const doc of docs) {
+    const others = docs.filter(d => d !== doc).map(d => nameVariants(d.drug)).flat();
+    out += '<div style="font-weight:700;margin-bottom:4px">📄 ' + esc(doc.title || doc.drug.brand) + '</div>';
+    let ranked = scoreSections(q, doc.sections, topicIds).filter(x => x.score > 0).slice(0, 4);
+    if (docs.length === 2 && isInteractionQ) {
+      // 相互作用セクションで相手薬名を含む箇所を優先
+      const inter = doc.sections.filter(s => /Interactions|Combinations/.test(s.id));
+      const hit = inter.filter(s => others.some(n => s.text.includes(n)));
+      if (hit.length) {
+        ranked = hit.map(s => ({ s, score: 999 }));
+        out += '<div class="hint" style="margin:2px 0 6px">相互作用の項に相手の薬に関する記載が見つかりました：</div>';
+      } else if (inter.length) {
+        ranked = inter.map(s => ({ s, score: 1 })).slice(0, 2);
+        out += '<div class="hint" style="margin:2px 0 6px">相互作用の項に相手の薬名そのものの記載は見つかりませんでした（一般名や薬効群名で記載されている場合があります）。相互作用の項全体を表示します：</div>';
+      }
+    }
+    if (!ranked.length) {
+      out += '<div class="none">この質問に該当しそうな記載を見つけられませんでした。表現を変えてお試しください。</div>';
+    } else {
+      for (let i = 0; i < ranked.length; i++) {
+        const s = ranked[i].s;
+        const open = i === 0 ? ' open' : '';
+        out += '<details' + open + '><summary>' + esc(s.title) + '</summary><div class="excerpt">' + s.html + '</div></details>';
+      }
+    }
+    out += '<div class="src">出典：<a href="' + PMDA + '/PmdaSearch/iyakuDetail/' + doc.drug.docId + '" target="_blank">' + esc(doc.drug.brand) + ' 添付文書（PMDA）</a></div>';
+  }
+  out += '<div class="hint" style="margin-top:6px">※抜粋モードの回答です。⚙️AI回答設定で「AI回答を使う」をオンにし、APIキーを設定すると、Claudeが自然な文章で回答します。</div>';
+  return out;
+}
+
+function nameVariants(drug) {
+  const v = [];
+  const b = (drug.brand || '').split(/[／/]/)[0].replace(/(錠|カプセル|細粒|顆粒|散|シロップ|テープ|パップ|ゲル|クリーム|軟膏|注|注射液|OD錠)?[0-9.]*\s*(mg|ｍｇ|g|％|%)?.*$/, '').trim();
+  if (b.length >= 3) v.push(b);
+  let g = (drug.generic || '').replace(/水和物|ベシル酸塩|塩酸塩|ナトリウム|カリウム|カルシウム|マレイン酸塩|メシル酸塩|トシル酸塩|フマル酸塩|酒石酸塩|臭化物|硫酸塩$/g, '').trim();
+  if (g.length >= 3) v.push(g);
+  if (drug.matchedName) v.push(drug.matchedName);
+  return [...new Set(v)];
+}
+
+/* --- AI回答モード --- */
+async function llmAnswer(q, docs, topicIds) {
+  // コンテキスト構築（トピック該当セクション優先、計14000字まで）
+  let ctx = '';
+  for (const doc of docs) {
+    ctx += '\n\n【添付文書：' + (doc.title || doc.drug.brand) + '】\n';
+    const ranked = scoreSections(q, doc.sections, topicIds);
+    const chosen = [];
+    let budget = Math.floor(14000 / docs.length);
+    // トピック一致は必ず含める
+    for (const { s, score } of ranked) {
+      if (score >= 50 || chosen.length < 8) {
+        if (budget - s.text.length < 0 && chosen.length > 0) continue;
+        chosen.push(s); budget -= s.text.length;
+      }
+      if (budget <= 0) break;
+    }
+    // 基本情報も添付
+    const basics = doc.sections.filter(s => /TherapeuticClassification|GenericName|IndicationsOrEfficacy/.test(s.id));
+    for (const b of basics) if (!chosen.includes(b)) chosen.unshift(b);
+    for (const s of chosen) ctx += '\n■' + s.title + '\n' + s.text.slice(0, 4000) + '\n';
+  }
+  const sys = 'あなたは日本の医療用医薬品の添付文書情報を正確に伝えるアシスタントです。以下のルールを厳守してください。\n' +
+    '1. 回答は必ず提供された添付文書の抜粋のみを根拠にする。抜粋に記載のないことは推測せず「提供された添付文書の範囲では記載が見つかりません」と述べる。\n' +
+    '2. 日本語で、簡潔に、要点を箇条書き中心で回答する。\n' +
+    '3. 該当する項目番号（例：2.禁忌、10.2併用注意）を示す。\n' +
+    '4. 最後に「※実際の使用判断は医師・薬剤師にご相談ください」と一行添える。';
+  const body = {
+    model: aiModel(),
+    max_tokens: 1500,
+    system: sys,
+    messages: [{ role: 'user', content: '質問：' + q + '\n\n--- 添付文書抜粋 ---' + ctx }]
+  };
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': aiKey(),
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify(body)
+  });
+  if (!r.ok) {
+    let msg = 'HTTP ' + r.status;
+    try { const j = await r.json(); msg = (j.error && j.error.message) ? j.error.message : msg; } catch (e) {}
+    if (r.status === 401) msg = 'APIキーが無効です（' + msg + '）';
+    throw new Error(msg);
+  }
+  const j = await r.json();
+  const text = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n');
+  let src = docs.map(d => '<a href="' + PMDA + '/PmdaSearch/iyakuDetail/' + d.drug.docId + '" target="_blank">' + esc(d.drug.brand) + ' 添付文書（PMDA）</a>').join('　');
+  return '<div class="aians">' + esc(text) + '</div><div class="src">出典：' + src + '（Claudeが添付文書抜粋を基に生成）</div>';
+}
+
+/* ================= 履歴 ================= */
+function saveHistory(q) {
+  try {
+    let h = JSON.parse(localStorage.getItem('pmdaqs_hist') || '[]');
+    h = [q, ...h.filter(x => x !== q)].slice(0, 8);
+    localStorage.setItem('pmdaqs_hist', JSON.stringify(h));
+    renderHistory();
+  } catch (e) {}
+}
+function renderHistory() {
+  try {
+    const h = JSON.parse(localStorage.getItem('pmdaqs_hist') || '[]');
+    $('history').innerHTML = h.length ? '最近の検索：' + h.map(x =>
+      '<a href="#" onclick="$(\'q\').value=this.textContent;doSearch();return false;" style="margin-right:10px;color:#2c5f8a">' + esc(x) + '</a>').join('') : '';
+  } catch (e) {}
+}
+
+/* ================= 初期化 ================= */
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
+// チャット欄：Enterは改行。⌘+Enter / Ctrl+Enter のときだけ送信
+$('cq').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onAsk(); } });
+renderHistory();
+(function initAi() {
+  $('apikey').value = aiKey();
+  $('model').value = aiModel();
+  $('aiToggle').checked = aiOn();
+  renderAiBadge();
+  if (LOCAL_MODE) {
+    const f = document.querySelector('footer.app');
+    f.innerHTML = f.innerHTML.replace('データ取得には中継サービス（allorigins.win 等）を経由します。',
+      '<b style="color:#2e7d5b">Python版で動作中：PMDAに直接接続しています（中継サービス不使用）。</b>');
+  } else if (RELAY_URL) {
+    const f = document.querySelector('footer.app');
+    f.innerHTML = f.innerHTML.replace('データ取得には中継サービス（allorigins.win 等）を経由します。',
+      '<b style="color:#2e7d5b">専用中継（Cloudflare Workers）経由でPMDAに接続しています。</b>');
+  }
+})();
+addMsg('bot', 'こんにちは。お薬について質問してください。例：<br>・ロキソニンの重大な副作用は？<br>・ワーファリンと併用してはいけない薬は？<br>・アムロジピンは妊娠中でも飲める？<br><span style="font-size:12px;color:#888">回答はPMDA掲載の添付文書の記載を根拠にします。</span>');
+</script>
+</body>
+</html>
